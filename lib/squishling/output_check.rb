@@ -15,7 +15,7 @@ module Squishling
     end
 
     # Parses and validates a response: [typed result, []] when it passes, [nil or result, error Details] otherwise.
-    # The judge's role skips squish_validate, which checks the operation's output, not a verdict.
+    # The role of a judge or a repair skips squish_validate, which checks the operation's output, not a verdict.
     def call(content, prompt)
       data, errors = parse(content)
       errors = InvalidOutputError::Detail.from(prompt.schema.validate(data), :schema) if errors.empty?
@@ -23,7 +23,7 @@ module Squishling
 
       result = prompt.schema.build(data, squished: true)
       [result,
-       prompt.role == :judge ? [] : cap(InvalidOutputError::Detail.from(rule_errors(result, prompt), :validator))]
+       prompt.output? ? cap(InvalidOutputError::Detail.from(rule_errors(result, prompt), :validator)) : []]
     end
 
     private

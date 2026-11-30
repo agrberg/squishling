@@ -158,7 +158,8 @@ validated on both paths). A squished call goes to the LLM when:
 - the method has no implementation (it isn't defined, or its own body raises `NotImplementedError`),
 - the Ruby implementation calls `squish!`, or
 - the Ruby implementation raises an error a [`squish_rescue`](docs/routing.md#rescuing-declared-errors-with-squish_rescue)
-  declares.
+  declares, or returns a value that fails the output schema in a class that declares `squish_rescue :invalid_result`
+  (the LLM's recovery can [teach the Ruby the fix](docs/repairs.md)).
 
 Otherwise the Ruby runs, and whatever it returns is validated and typed like LLM output.
 
@@ -231,6 +232,8 @@ sees it right where the value goes, and the purpose stays short and about the go
 - [Adapters](docs/adapters.md): the RubyLLM and OpenAI-compatible adapters, mixing them in one escalation, and your own
 - [Routing](docs/routing.md): when a call goes to the LLM, `squish!`, `append_to_purpose`, hardening a path,
   what the LLM sees
+- [Learned repairs](docs/repairs.md): let the LLM's recovery of a failed call teach the Ruby code a data-only fix for
+  the input or the invalid result, so later calls need no request
 - [Inputs](docs/inputs.md): pass files (PDFs, images, a fax), HL7, or FHIR as they are, and filter or rewrite
   everything sent with `squish_sanitize`
 - [Images](docs/images.md): what the model sees of an image, and the `Squishling::Image` class

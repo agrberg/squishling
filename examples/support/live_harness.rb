@@ -304,6 +304,29 @@ module LiveHarness
     TOTAL DUE: $80.00
   TEXT
 
+  # Learned repairs: the model proposes the program, so a real strict provider must accept its anyOf/maxItems schema.
+  class FeedTotaler
+    include Squishling
+
+    purpose "Total the cost of every line item in the document."
+    output_schema { integer :total }
+    squish_rescue KeyError, NoMethodError, learn: { by: ->(vendor:, **) { vendor }, confirm: 1 }
+
+    def call(vendor:, document:) # rubocop:disable Lint/UnusedMethodArgument
+      result(total: document.fetch("line_items").sum { |item| item.fetch("cost") })
+    end
+  end
+
+  class MeterReader
+    include Squishling
+
+    purpose "Return the meter reading as a number."
+    output_schema { number :value }
+    squish_rescue :invalid_result, learn: { by: ->(vendor:, **) { vendor }, confirm: 1 }
+
+    def call(vendor:, raw:) = { value: raw } # rubocop:disable Lint/UnusedMethodArgument
+  end
+
   SCENARIOS = [
     Scenario.new("routing predicate sends unhardened input to the LLM", lambda {
       result = InvoiceParser.call(vendor: "globex", text: INVOICE_TEXT)
@@ -341,6 +364,24 @@ module LiveHarness
       check(result.email == "ada@example.com", "email was #{result.email.inspect}")
       check(result.name.include?("Lovelace"), "name was #{result.name.inspect}")
       "#{result.name} <#{result.email}>"
+    }),
+    Scenario.new("a learned input repair makes Ruby answer a renamed key with no request", lambda {
+      first = FeedTotaler.call(vendor: "acme", document: { "items" => [{ "cost" => 10 }, { "cost" => 20 }] })
+      check(first.squished? && first.total == 30, "first was #{first.inspect}")
+      learned = FeedTotaler.squishling_repairs.first
+      check(learned && learned[:state] == :active, "nothing learned: #{FeedTotaler.squishling_repairs.inspect}")
+      second = FeedTotaler.call(vendor: "acme", document: { "items" => [{ "cost" => 1 }, { "cost" => 2 }] })
+      check(!second.squished? && second.total == 3, "second was #{second.inspect}")
+      "learned #{learned[:program]['steps'].map { |step| step['tool'] }.join(', ')}"
+    }),
+    Scenario.new("a learned output repair makes Ruby answer an invalid result with no request", lambda {
+      first = MeterReader.call(vendor: "acme", raw: "12.5")
+      check(first.squished? && (first.value - 12.5).abs < 0.001, "first was #{first.inspect}")
+      learned = MeterReader.squishling_repairs.first
+      check(learned && learned[:state] == :active, "nothing learned: #{MeterReader.squishling_repairs.inspect}")
+      second = MeterReader.call(vendor: "acme", raw: "3.25")
+      check(!second.squished? && (second.value - 3.25).abs < 0.001, "second was #{second.inspect}")
+      "learned #{learned[:program]['steps'].map { |step| step['tool'] }.join(', ')}"
     }),
     Scenario.new("raw JSON Schema hash output", lambda {
       result = SentimentClassifier.call(review: "Absolutely love it — best purchase I've made all year!")

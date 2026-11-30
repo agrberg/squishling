@@ -44,6 +44,9 @@ module Squishling
         messages = []
         messages << "has no output_schema" unless schema
         messages << "has no purpose" unless @definition.purpose_declared?
+        if learners.any? && !schema
+          messages << "squish_rescue learn: needs an output_schema, which a program is proved against"
+        end
         return messages unless schema
 
         schema.result_class
@@ -122,7 +125,12 @@ module Squishling
         gates = []
         gates << [@definition.predicate, "squish_when"] if @definition.predicate
         gates << [shadowed_apprentice[:when], "apprentice_mode when:"] if shadowed_apprentice&.dig(:when)
+        gates += learners.map { |by| [by, "squish_rescue learn by:"] }
         callable_messages(gates)
+      end
+
+      def learners
+        @definition.klass.squishling_rescues.filter_map(&:learn_by)
       end
 
       # The include_when: of each escalation step, which a squish_rescue may replace along with the escalation.

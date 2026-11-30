@@ -47,7 +47,7 @@ module Squishling
 
       # Runs the observability hook, if any, with this attempt's raw output (nil when the call itself failed),
       # the error that ended it (nil when it was accepted), and what was asked. role is nil for escalation
-      # attempts, :sample (with the sample's name) or :judge. reask is whether the attempt retried in the same chat,
+      # attempts, :sample (with its name), :judge or :repair. reask is whether the attempt retried in the same chat,
       # repeated whether it sent back the reply the attempt before it was rejected for, and final whether no attempt
       # follows it.
       def squawk(prompt, path, attempt, response, error, sample: nil, reask: false, repeated: false,

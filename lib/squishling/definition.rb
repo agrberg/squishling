@@ -226,6 +226,11 @@ module Squishling
       !Wrapper.implementation(klass.instance_method(name)).nil?
     end
 
+    # The implementation's parameters, beneath the prepended wrappers.
+    def parameters
+      Wrapper.implementation(klass.instance_method(name))&.parameters || []
+    end
+
     def squish?(receiver, inputs)
       return false unless predicate
 
@@ -235,8 +240,9 @@ module Squishling
     # Runs the elastic path. When the LLM fails (InvalidOutputError or LLMError) and a fallback is
     # declared, the fallback's return value is used instead, coerced like a deterministic return.
     # supplied is the CallId::Handle that gave the call its id (Squishling.with_call_id), told the accepted request.
-    def invoke_llm(receiver, inputs, call_id: nil, supplied: nil)
-      Invoker.new(self, receiver, inputs, call_id: call_id_for(receiver, inputs, call_id), supplied:).call
+    # repair is the Repairs::Attempt that learns from a squish_rescue hand-off.
+    def invoke_llm(receiver, inputs, call_id: nil, supplied: nil, repair: nil)
+      Invoker.new(self, receiver, inputs, call_id: call_id_for(receiver, inputs, call_id), supplied:, repair:).call
     rescue InvalidOutputError, LLMError => e
       handler = fallback
       raise unless handler
@@ -319,11 +325,6 @@ module Squishling
       when :req, :opt, :key, :keyreq then param
       when :rest then param.nil? || param == :* ? :args : param
       end
-    end
-
-    # The implementation's parameters, beneath the prepended wrappers.
-    def parameters
-      Wrapper.implementation(klass.instance_method(name))&.parameters || []
     end
   end
 end
