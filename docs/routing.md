@@ -209,6 +209,7 @@ no declared error stays in Ruby, and any other error propagates.
   spelled the same.
 - The other options of [`squish!`](#handing-off-to-the-llm-with-squish) (`append_to_purpose:`, `context:`, `model:`,
   `escalation:`, `params:`, and so on), checked when you declare it.
+- `learn:`, which makes the LLM's recovery teach the Ruby implementation. See [Learned repairs](repairs.md).
 
 Rules:
 
@@ -228,6 +229,27 @@ Rules:
   raises a `ConfigurationError`. The errors that `squishling/testing` raises are never rescued either, so an
   unscripted request cannot pass a test.
 - **A `rescue` in the method body runs first.** A `squish!` call there works as before.
+
+### Rescuing an invalid Ruby result with `:invalid_result`
+
+`squish_rescue :invalid_result` hands a call to the LLM when the Ruby implementation returns a value that fails the
+output schema. Without it, that value raises `InvalidOutputError` (`Deterministic output was invalid`), as before.
+
+```ruby
+squish_rescue :invalid_result
+```
+
+`:invalid_result` stands alone. It names no error class, and a declaration that lists it with a class, or any other
+Symbol, raises `ConfigurationError`. The `InvalidOutputError` goes to the LLM as context, as its class and message.
+The message holds schema paths and never the invalid value. The options of `squish_rescue` apply as for an error class.
+
+Rules:
+
+- **Only the outermost call that the Ruby path answers is rescued.** An inner call (`super`, or the method calling
+  itself) returns its value to your code, so its invalid value raises as before.
+- **A call that already used `squish!` is not rescued a second time.** Its invalid value raises.
+- **A call that the LLM answers is not shadowed by an [apprentice](apprentice.md).** This is the same as for any rescue.
+- `learn:` teaches the Ruby implementation to repair the invalid value itself. See [Learned repairs](repairs.md).
 
 ## Appending to the purpose
 

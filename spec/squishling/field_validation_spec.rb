@@ -136,7 +136,8 @@ RSpec.describe Squishling::FieldValidation do
 
   it "doesn't run on a judge's verdict" do
     output_check = Squishling::OutputCheck.new(klass.squishling_definition(:call), klass.new, files: [])
-    prompt = Struct.new(:schema, :role).new(klass.squishling_definition(:call).schema, :judge)
+    prompt = Squishling::Invoker::Prompt.new(instructions: "", schema: klass.squishling_definition(:call).schema,
+      input: "", role: :judge)
 
     _result, errors = output_check.call(JSON.generate("pattern" => "x" * 20, "file" => "z", "note" => "n"), prompt)
 

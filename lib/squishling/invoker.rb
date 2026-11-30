@@ -20,12 +20,17 @@ module Squishling
     MAX_FORWARDED_CHARS = 4_000
 
     # One escalation's request: the system prompt, the output Schema, the first user message, and the files (Images
-    # and Documents) that go with it. The judge's role (:judge) skips squish_validate and names the judge in errors
-    # and logs.
+    # and Documents) that go with it. The role of a judge (:judge) or a repair (:repair, see Repairs) skips
+    # squish_validate and names its author in errors and logs.
     Prompt = Data.define(:instructions, :schema, :input, :role, :files) do
       def initialize(instructions:, schema:, input:, role:, files: [])
         super
       end
+
+      # Whether it asks for the method's own output, and not a judge's verdict or a repair.
+      def output? = !%i[judge repair].include?(role)
+
+      def actor = { judge: "Judge", repair: "Repair" }.fetch(role, "LLM")
 
       def images = files.grep(Image)
       def documents = files.grep(Document)
@@ -36,7 +41,8 @@ module Squishling
       "#{IMAGE_NOTE if files.any?(Image)}#{DOCUMENT_NOTE if files.any?(Document)}"
     end
 
-    def initialize(definition, receiver, inputs, call_id: nil, supplied: nil)
+    def initialize(definition, receiver, inputs, call_id: nil, supplied: nil, repair: nil)
+      @repair = repair
       @supplied_call_id = call_id
       @supplied = supplied
       @definition = definition
@@ -57,6 +63,7 @@ module Squishling
       @run = Run.new(definition: @definition, receiver: @receiver, inputs: @inputs, prompt: built.prompt,
         payload: built.payload, purpose: built.purpose, harness:, call_id: @supplied_call_id)
       result = accepted(call_harness(harness, @run), @run, harness)
+      @repair&.request_program(@run, result)
       @supplied&.accept!(origin(result)&.request_id)
       result
     end

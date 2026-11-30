@@ -9,6 +9,8 @@ configures a default escalation (its model, with 2 attempts) and runs the same s
 | routing predicate keeps hardened input in Ruby | deterministic path, `result(...)` |
 | both paths return the same result class | the elastic contract |
 | NotImplementedError falls back to the LLM with squish_context | `NotImplementedError` fallback, `squish`, per-method schema, opt-in context |
+| a learned input repair makes Ruby answer a renamed key with no request | `squish_rescue ... learn:`: the model's `anyOf` program schema accepted by a strict provider, the proof, and a later call with no request |
+| a learned output repair makes Ruby answer an invalid result with no request | `squish_rescue :invalid_result, learn:`, the same for an output program |
 | raw JSON Schema hash output | raw strict JSON Schema |
 | optional fields keep null (not mentioned) distinct from [] (none) | `optional` (nullable) fields, typed nullable objects |
 | conditional (given) rules pass strict mode and are enforced locally | `given` conditionals kept out of the provider's strict schema, validated locally |

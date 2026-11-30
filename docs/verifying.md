@@ -34,6 +34,8 @@ For each squished method (inherited ones too, with the subclass's settings) it c
   configure it.
 - **What the layers resolve to:** the escalation, generation params and `squawk` that the method, its class and
   `Squishling.config` add up to.
+- **Each `squish_rescue` with `learn:`:** that `by:` accepts the inputs of every squished method of the class, and
+  that the class has an `output_schema`.
 - **Each `squish_rescue`:** the escalation (including each step's `include_when:` keywords), params, adapters and
   harness a rescue's options resolve to, reported under `Class#method squish_rescue`.
 - **The harness:** that it is still registered (not removed or replaced since the class declared it), and that a

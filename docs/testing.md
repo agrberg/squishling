@@ -71,6 +71,8 @@ model, provider, adapter and attempt, then `step(:any)`), and by declaration ord
 Scripts are keyed by model, so a rotated tier (`priority:`) gets the same answers whichever model goes first. Which
 model goes first still depends on how many calls the class has had, so don't assert the order of `fake.models` for a
 rotated tier unless the class is new to the test (or pin the tier with `rotate: false`).
+`repair` answers the [repair requests](repairs.md) of a `squish_rescue` that learns: `llm.repair.reply(program)`. Without
+one, a `step` rule answers them, so script the call's answer first and the repair's answer second.
 A request no rule covers raises `Squishling::Testing::UnscriptedRequestError` naming the squished method; it isn't
 a `Squishling::Error`, so `squish_fallback` can't hide it.
 
@@ -100,7 +102,7 @@ and `#verdict` are the real ones; rescue them as you would in production.
 | `images`, `documents` | the [`Squishling::Image`s](images.md) and `Squishling::Document`s (PDFs) sent with the conversation's first message (`[]` when none were) |
 | `system_prompt`, `output_schema` | the purpose (with `append_to_purpose` sections) and the strict schema |
 | `model`, `provider`, `adapter`, `params`, `cache` | the step it went to (`adapter` is its name from `config.adapters`, `nil` for the default; `cache` is `false` when [prompt caching](configuration.md#prompt-caching) was off for it, and `{ scope: :system }` by default) |
-| `role`, `sample`, `attempt`, `attempts` | `nil`/`:sample`/`:judge`, `"a"`, and where it is in the escalation |
+| `role`, `sample`, `attempt`, `attempts` | `nil`/`:sample`/`:judge`/`:repair`, `"a"`, and where it is in the escalation |
 | `conversation` | the chat it belongs to |
 | `errors` | the validation messages a retry or escalation carried back to the model |
 | `forwarded_rejected` | the rejected output forwarded to the next step (`nil` with `forward_rejected: false`) |

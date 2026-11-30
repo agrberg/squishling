@@ -6,8 +6,8 @@ module Squishling
     # rule is #once. Build them through Script (the block Testing.install yields).
     class Rule
       # What a rule answers. nil means any. kind is :chat (Adapter#complete) or :judgment (Adapter#judge); role is
-      # nil (an escalation attempt, or any role when the rule names none), :sample, or :judge. apprentice is true for a
-      # rule that answers only an apprentice's shadow run (its escalation attempts), nil for any request.
+      # nil (an escalation attempt, or any role when the rule names none), :sample, :judge, or :repair. apprentice is
+      # true for a rule that answers only an apprentice's shadow run (its escalation attempts), nil for any request.
       Selector = Data.define(:kind, :role, :sample, :model, :provider, :adapter, :attempt, :apprentice)
 
       # Rule#take when nothing is left to answer with.
@@ -174,6 +174,11 @@ module Squishling
       # happen to run in can't change what a sample gets.
       def sample(name)
         add(:chat, role: :sample, sample: name.to_s)
+      end
+
+      # The repair requests of squish_rescue's learn: (see docs/repairs.md). Without one, a step rule answers them.
+      def repair
+        @repair ||= add(:chat, role: :repair)
       end
 
       # The judge of :judged_squishsum, chat or System One.

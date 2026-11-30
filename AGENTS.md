@@ -215,7 +215,11 @@ Flag any change that breaks one of these; they are behavior contracts, not style
   `Payload::Normalizer#call`, so it also shapes a `Struct`, `Data`, exception, or container subclass); an object is read as a file only when nothing more explicit
   applies: an `OpenStruct`'s members come first, then the duck-typed file shapes (`Normalizer#other`). An input nested
   about 100 levels deep (JSON's own limit, which the call's own `arguments`/`context` wrapper counts toward) is an
-  `InputRejectedError`, not a stack overflow.
+  `InputRejectedError`, not a stack overflow. A learned repair's request (see "Learned repairs are proved data")
+  also sends the correct result and, for an output repair, the invalid value the Ruby implementation returned and the
+  schema errors for it (plain JSON only), to the provider that already saw the call's inputs. It goes through
+  `Payload.build` with the call's sanitizers, as the call's own request does; a sanitizer's rejection (`InputRejectedError`)
+  means nothing is learned and never fails the call.
   Model-generated output goes to a provider in two places. Escalating to a new step forwards the previous step's
   rejected output (capped at
   `Invoker::MAX_FORWARDED_CHARS`) to that step's provider (and adapter), which may differ; a step can opt out with
@@ -292,6 +296,31 @@ Flag any change that breaks one of these; they are behavior contracts, not style
   harness. The rescued error goes to the provider as class and message, like any exception in context (see
   "Only named context leaves the process"), and a declared `StandardError` sends the error of any library the
   method calls.
+- **`:invalid_result` rescues only the outermost Ruby result.** `squish_rescue :invalid_result` stands alone (it
+  refuses an error class beside it and any other Symbol). `Router.finish_ruby` wraps only `Router.settle` (the `definition.coerce` of
+  the value the Ruby phase returned, or an active output repair's result), so an `InvalidOutputError` of an inner call (`super`, recursion: `nested?`), of a
+  call that already used `squish!` (`frame.handed_off`), or of the LLM path never triggers it, and a class without it
+  raises as before (`Deterministic output was invalid`). The `InvalidOutputError` goes to the LLM as context (class
+  and message: schema paths, never the value), through `Router.hand_off`, so the hand-off rules of `squish_rescue`
+  hold. A call it routes is answered by the LLM and is not shadowed by an apprentice.
+- **Learned repairs are proved data.** `squish_rescue ..., learn:` (`Repairs::Config`) makes the LLM's recovery teach
+  the Ruby implementation. A repair is a `Repairs::Program`: at most 5 steps of tools from `Repairs::Tools`, a
+  built-in-only registry that is `@api private` in v1 (`rename`, `move` for the `:input` target, which edits the
+  call's inputs; `to_i`, `to_f`, `to_s` for `:output`, which edits the JSON of the invalid Ruby value). A tool's
+  `apply` is pure (no I/O, no exception, no change to its argument), so a model's reply never runs code: the reply
+  schema lists only the registered tools, and `Program.parse` refuses any other. A program is recorded only when its
+  result is exactly the LLM's (`Repairs.same?`; a `nil` result proves nothing; an input program re-runs the Ruby on
+  the repaired call, an output program re-types the edited value and runs no Ruby), after `confirm:` different calls
+  of one `by:` key agree, and an active program is never replaced, only forgotten. A program that fails (the repaired
+  call raises, calls `squish!` (`Repairs::HandedOff`), or returns what the schema rejects) is forgotten, logging the
+  error class only; a program that changes nothing is not a failure. Both targets share `Attempt` and `Active`
+  through `Repairs::Targets`. An input repair runs first and an active output repair types its result
+  (`Router.settle`). The repair request (role `:repair`, `Run#ask_repair`, the method's escalation, the call's token
+  budget) skips `squish_validate` and is never a result a harness can return (`Prompt#output?`). A repair request that
+  fails (`InvalidOutputError`, `LLMError`, `RequestRejectedError`, `BudgetExhaustedError`) teaches nothing and never
+  fails the call; a `ConfigurationError` does. `by:` is the developer's code: its error ends the call. Output reaches
+  an outer-loop agent's `report` and `squawk` only through their existing gates, so `squawk: false` silences a
+  `:repair` report too, and a program is never logged.
 - **Built-ins and custom harnesses share one interface.** `:escalation`, `:squishsum`, and `:judged_squishsum` are
   `Harness::Base` subclasses written against `Run`, and custom harnesses are registered in the same mutex-guarded
   `Harness::Registry`. A harness's return value must be a typed result its `Run` produced (`Invoker#accepted`), so
@@ -329,8 +358,11 @@ to opt in, and `Schema#field_validators`; `squishling` — including its
 `output_schema`, `squish_when`, `squish_context`, `squish` (including `validate:`/`cache:`/`harness:`/`squawk:`/
 `squawk_on:`),
 `squish_validate`, `squish_sanitize` (and `squish`'s `sanitize:`; a sanitizer is a callable taking the keywords `value:`,
-`path:` and `reject:`), `squish_fallback`, `squish_rescue` (`as:` and the
-options of `squish!`), `result`/`squishling_result`, the `to_squishling` hook an argument's class may define, `squish!`
+`path:` and `reject:`), `squish_fallback`, `squish_rescue` (`as:`, the
+options of `squish!`, the `:invalid_result` trigger, and `learn:` with `by:`, `inputs:`, `confirm:`, `limit:`,
+`expire_after:`, `source:`), `squishling_repairs` (Hashes with `:method`, `:key`, `:target`, `:state`, `:program` (as data: `"target"` and `"steps"` of `"tool"`/`"args"`),
+`:confirmations`, `:uses`), `squishling_forget_repairs!`, the `:repair` role of `OuterLoopAgent::Call`/`Rejection`,
+`squawk` metadata, and `Testing::Request` (`repair?`), `Testing::Script#repair`, `result`/`squishling_result`, the `to_squishling` hook an argument's class may define, `squish!`
 (including
 `model:`/`escalation:`/`cache:`/`harness:`), and the `max_total_output_tokens:`/`max_total_input_tokens:` options of
 `squishling`, `squish`, and `squish!`, and the `apprentice_mode:` option (`when:`, `compare:`, `report:`) of `squishling` and

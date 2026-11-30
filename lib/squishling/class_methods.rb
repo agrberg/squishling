@@ -261,13 +261,33 @@ module Squishling
     # The error is sent as context under the as: name. The other options are those of `squish!`. A class can declare
     # it more than once; the first match is used, and a subclass's declarations are tried before its parent's:
     #   squish_rescue VendorFormats::ParseError, append_to_purpose: "The parser failed; the error is in the context."
-    def squish_rescue(*errors, as: :error, **overrides)
-      (@squishling_rescues ||= []) << Rescue.build(self, errors, as:, overrides:)
+    #
+    # squish_rescue :invalid_result hands the LLM a Ruby result that fails the output schema, as a rescue would hand
+    # it an error. It stands alone: it names no error class. learn: makes the LLM's recovery teach the Ruby
+    # implementation (see docs/repairs.md): for error classes, a program that edits the input, for :invalid_result,
+    # one that edits the invalid result, so later calls of the same by: key need no request. by: is a Proc of the
+    # method's inputs as keywords that returns the key; confirm:, limit:, expire_after:, inputs:, and source: tune it.
+    #   squish_rescue KeyError, learn: { by: ->(vendor:, **) { vendor } }
+    #   squish_rescue :invalid_result, learn: { by: ->(vendor:, **) { vendor } }
+    def squish_rescue(*errors, as: :error, learn: nil, **overrides)
+      (@squishling_rescues ||= []) << Rescue.build(self, errors, as:, learn:, overrides:)
       self
     end
 
     def squishling_rescues
       (@squishling_rescues || []) + squishling_inherited(:squishling_rescues, [])
+    end
+
+    # What the squish_rescue declarations of this class and its ancestors have learned, as Hashes with :method, :key,
+    # :target (:input or :output), :state (:candidate or :active), :program, :confirmations, and :uses.
+    def squishling_repairs
+      squishling_rescues.flat_map(&:repairs)
+    end
+
+    # Forgets everything learned, including what this class inherits from its ancestors' declarations.
+    def squishling_forget_repairs!
+      squishling_rescues.each(&:forget_repairs)
+      nil
     end
 
     def squished_methods

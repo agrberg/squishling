@@ -143,6 +143,19 @@ RSpec.describe Squishling::OuterLoopAgents::Coolhand do
       expect(threads).to match_array(Array.new(asked.size) { asked.pop })
     end
 
+    it "names the request of a learned repair" do
+      klass.class_eval do
+        squish_rescue KeyError, learn: { by: ->(data:, **) { data["vendor"] } }
+        def call(data:) = raise(KeyError, data.to_s)
+      end
+      step = { "tool" => "rename", "args" => { "input" => "data", "path" => [], "from" => "a", "to" => "b" } }
+      stub_llm(high, { "steps" => [step] })
+
+      klass.call(data: { "vendor" => "acme", "a" => 1 })
+
+      expect(contexts.last[:template]).to eq(key: "TicketTriage#call/repair", name: "TicketTriage#call · repair")
+    end
+
     it "names the judge, for a chat model and a System One model" do
       klass.squishling(harness: :judged_squishsum)
       stub_llm_chats([high], [low], [{ "verdict" => "a", "reason" => "outage" }])

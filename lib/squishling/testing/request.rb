@@ -56,6 +56,10 @@ module Squishling
         role == :judge
       end
 
+      def repair?
+        role == :repair
+      end
+
       # The Squishling::Images sent with the conversation's first message (empty when none were).
       def images
         parts.filter_map { |part| part[:image] if part[:type] == :image }
