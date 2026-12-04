@@ -232,6 +232,13 @@ Flag any change that breaks one of these; they are behavior contracts, not style
   refuses a `cache_control` param (`Cache.check_params!`: `cache:` owns where its cache point sits; the OpenAI-compatible
   adapter has no `cache:` and passes it on). A
   provider 400 is a `ConfigurationError`, never something a fallback absorbs.
+- **Dynamic names are bounded and hide nothing.** A `squish_missing` pattern matches a whole name (it is wrapped in
+  `\A(?:…)\z`, so an alternation can't leave a side unanchored) and makes at most `limit:` names (default 100),
+  counted and defined under `Missing::LOCK`, so a name from user input can't make unbounded methods or requests.
+  Its `method_missing` and `respond_to_missing?` defer to `super` for a name no pattern matches, a private or
+  protected method, and (for `respond_to_missing?`) a name past the limit. Methods are defined on the pattern's
+  owner class, so subclasses share them and the limit. Options are checked when the pattern is declared, not on
+  the first call.
 - **No silent shadowing.** `include Squishling` raises `ConfigurationError` if the class inherits a method it would
   override (`Collisions`), and only adds the `result` alias when the class has no `result`. Classes' own methods win.
 - **Verification makes no request and holds classes weakly.** Every class that does `include Squishling` (and each
@@ -330,7 +337,7 @@ to opt in, and `Schema#field_validators`; `squishling` — including its
 `squawk_on:`),
 `squish_validate`, `squish_sanitize` (and `squish`'s `sanitize:`; a sanitizer is a callable taking the keywords `value:`,
 `path:` and `reject:`), `squish_fallback`, `squish_rescue` (`as:` and the
-options of `squish!`), `result`/`squishling_result`, the `to_squishling` hook an argument's class may define, `squish!`
+options of `squish!`), `squish_missing` (`limit:` and the options of `squish`), `result`/`squishling_result`, the `to_squishling` hook an argument's class may define, `squish!`
 (including
 `model:`/`escalation:`/`cache:`/`harness:`), and the `max_total_output_tokens:`/`max_total_input_tokens:` options of
 `squishling`, `squish`, and `squish!`, and the `apprentice_mode:` option (`when:`, `compare:`, `report:`) of `squishling` and
